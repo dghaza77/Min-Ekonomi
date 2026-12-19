@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8"><title>Min ekonomi</title>
+<meta name="claude:search" content="Personlig ekonomiapp på svenska. Importera kontoutdrag som CSV, kategorisera automatiskt, se sparkvot, återkommande kostnader, månadsjämförelse, prognos, nettoförmögenhet och kreditkort. Data sparas lokalt i webbläsaren, med export och import som backup.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b6e8a"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef2f5;--card:#fff;--ink:#14202b;--mut:#62717f;--line:#dbe3ea;--acc:#0b6e8a;--on:#fff;--neg:#b4412a;--pos:#177a4a;--warn:#b27a00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e161d;--card:#17222c;--ink:#e8eef3;--mut:#8b9aa8;--line:#25323e;--acc:#4cc3e3;--on:#06232d;--neg:#f08a70;--pos:#5fd495;--warn:#e6b84d}}
+*{box-sizing:border-box}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e161d;--card:#17222c;--ink:#e8eef3;--mut:#8b9aa8;--line:#25323e;--acc:#4cc3e3;--on:#06232d;--neg:#f08a70;--pos:#5fd495;--warn:#e6b84d}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;padding-top:env(safe-area-inset-top,0px)}
+.app{max-width:640px;margin:0 auto;padding:0 14px 100px}
+header{padding:22px 4px 10px}header small{color:var(--mut)}
+#tot{display:block;font-size:2.4rem;font-weight:700;letter-spacing:-.02em}
+h4{display:flex;justify-content:space-between;align-items:center;margin:22px 4px 8px;font-size:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+.li{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.li small,.two small{display:block;color:var(--mut);font-size:.8rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .card{margin:0}.two b{font-size:1.2rem}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.warn{color:var(--warn)}.mut{color:var(--mut);margin:4px}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:10px 16px;background:var(--acc);color:var(--on);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.lnk{background:none;color:var(--acc);padding:2px 4px}.sm{padding:6px 12px}.x{background:none;color:var(--mut);padding:2px 8px;font-size:1.2rem}
+input,select,textarea{width:100%;font:inherit;padding:10px;margin-top:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:90px}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}.bar i.over{background:var(--neg)}
+.filters{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:10px}.filters input,.filters select{margin:0}
+.donut{width:150px;height:150px;border-radius:50%;margin:8px auto}.donut div{width:90px;height:90px;border-radius:50%;background:var(--card);margin:30px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+.bars{display:flex;gap:10px;align-items:flex-end;height:130px}.bars>div{flex:1;text-align:center;font-size:.75rem;color:var(--mut)}
+.bars span{display:flex;gap:3px;align-items:flex-end;justify-content:center;height:100px}.bars i{width:40%;border-radius:3px 3px 0 0;min-height:2px}
+.big{font-size:1.8rem;font-weight:700}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;max-width:110px;background:none;color:var(--mut);border-radius:0;padding:12px 2px;font-size:.75rem}
+nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+#fab{position:fixed;right:16px;bottom:calc(70px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;font-size:1.8rem;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#m{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}#m[hidden]{display:none}
+.sheet{background:var(--card);width:100%;max-width:640px;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow:auto}
+.sheet h3{margin:0 0 6px}.sheet label{display:block;margin-top:10px;font-size:.85rem;color:var(--mut)}
+.row{display:flex;gap:8px;margin-top:16px}.row button{flex:1}
+.tip{border-left:4px solid var(--acc)}
+</style></head>
+<body><div class="app">
+<header><small>Total balans</small><b id="tot"></b></header>
+<main id="v"></main></div>
+<button id="fab" aria-label="Ny post" onclick="addTx()">+</button>
+<nav><button data-t="home" onclick="go('home')">Översikt</button><button data-t="rec" onclick="go('rec')">Poster</button><button data-t="ins" onclick="go('ins')">Insikter</button><button data-t="bud" onclick="go('bud')">Budget</button><button data-t="more" onclick="go('more')">Mer</button></nav>
+<div id="m" hidden></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CAT={Mat:'🍽️',Transport:'🚌',Boende:'🏠',Räkningar:'💡',Shopping:'🛍️',Hälsa:'💊',Nöje:'🎟️',Resor:'✈️',Prenumerationer:'🔁',Lön:'💼',Sparande:'🏦',Övrigt:'📦'};
+const COL=['#0b6e8a','#e0833a','#7a5cc7','#2f9e6b','#d1495b','#c9a227','#4c7bd1','#8a8f98'];
+const DEFRULES=[['ica','Mat'],['coop','Mat'],['willys','Mat'],['hemköp','Mat'],['lidl','Mat'],['sl ','Transport'],['sj ','Transport'],['circle k','Transport'],['preem','Transport'],['spotify','Prenumerationer'],['netflix','Prenumerationer'],['hbo','Prenumerationer'],['apple.com/bill','Prenumerationer'],['apotek','Hälsa'],['hyra','Boende'],['bolån','Boende'],['vattenfall','Räkningar'],['telia','Räkningar'],['tele2','Räkningar'],['lön','Lön'],['salary','Lön']];
+let S;try{S=JSON.parse(localStorage.getItem('ml1'))}catch(e){}
+if(!S)S={cur:'SEK',acc:[{id:1,name:'Lönekonto',bal:0,kind:'bank'},{id:2,name:'American Express',bal:0,kind:'card'}],debts:[],tx:[],bud:{},goals:[],plan:[],rules:DEFRULES.map(r=>({k:r[0],c:r[1]})),snap:[],saveGoal:20};
+const save=()=>{try{localStorage.setItem('ml1',JSON.stringify(S))}catch(e){}};
+let tab='home',q='',fa='';
+const money=n=>new Intl.NumberFormat('sv-SE',{style:'currency',currency:S.cur,maximumFractionDigits:0}).format(n);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const ym=d=>d.slice(0,7),an=id=>(S.acc.find(a=>a.id==id)||{name:'?'}).name;
+const sum=(T,ty)=>T.filter(t=>t.type==ty).reduce((s,t)=>s+t.amt,0);
+const cmp=(a,b)=>b.date.localeCompare(a.date)||b.id-a.id;
+const real=T=>T.filter(t=>t.type!='transfer');
+const bal=a=>S.tx.reduce((s,t)=>s+(t.acc==a.id?(t.type=='income'?t.amt:-t.amt):0)+(t.type=='transfer'&&t.to==a.id?t.amt:0),a.bal);
+const accOpts=()=>S.acc.map(a=>[a.id,a.name]),catOpts=()=>Object.keys(CAT).map(c=>[c,c]);
+const monthKey=off=>{const n=new Date(),d=new Date(n.getFullYear(),n.getMonth()+off,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const monthTx=k=>S.tx.filter(t=>ym(t.date)==k);
+function autoCat(text,type){const t=(text||'').toLowerCase();for(const r of S.rules)if(t.includes(r.k.toLowerCase()))return r.c;return type=='income'?'Lön':'Övrigt'}
+function ask(title,f,cb,okText){const m=$('#m');m.innerHTML=`<div class="sheet" role="dialog" aria-label="${esc(title)}"><h3>${esc(title)}</h3>${f.map(x=>`<label>${x.l}${x.o?`<select name="${x.k}">${x.o.map(o=>`<option value="${esc(o[0])}"${o[0]==x.v?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`:x.area?`<textarea name="${x.k}" placeholder="${esc(x.p||'')}"></textarea>`:`<input name="${x.k}" type="${x.t||'text'}" step="any" value="${esc(x.v??'')}">`}</label>`).join('')}<div class="row"><button class="ghost" onclick="closeM()">Avbryt</button><button id="ok">${okText||'Spara'}</button></div></div>`;m.hidden=false;const first=m.querySelector('input,select,textarea');first&&first.focus();$('#ok').onclick=()=>{const o={};m.querySelectorAll('[name]').forEach(e=>o[e.name]=e.value);closeM();cb(o)}}
+const closeM=()=>{$('#m').hidden=true};
+function note(msg){const m=$('#m');m.innerHTML=`<div class="sheet" role="dialog"><p>${esc(msg)}</p><div class="row"><button onclick="closeM()">OK</button></div></div>`;m.hidden=false;m.querySelector('button').focus()}
+const go=t=>{tab=t;render();window.scrollTo(0,0)};
+function addTx(){ask('Ny post',[{k:'type',l:'Typ',o:[['expense','Utgift'],['income','Intäkt'],['transfer','Överföring']]},{k:'amt',l:'Belopp',t:'number'},{k:'acc',l:'Konto',o:accOpts()},{k:'to',l:'Till konto (bara överföring)',o:accOpts()},{k:'cat',l:'Kategori (lämna på Övrigt för auto)',o:catOpts(),v:'Övrigt'},{k:'date',l:'Datum',t:'date',v:today()},{k:'note',l:'Anteckning'}],o=>{const amt=+o.amt;if(!(amt>0))return;const cat=o.cat=='Övrigt'?autoCat(o.note,o.type):o.cat;S.tx.push({id:Date.now(),type:o.type,amt,acc:+o.acc,to:+o.to,cat,date:o.date||today(),note:o.note});save();render()})}
+const del=id=>{S.tx=S.tx.filter(t=>t.id!=id);save();render()};
+function addAcc(){ask('Nytt konto',[{k:'name',l:'Namn'},{k:'kind',l:'Typ',o:[['bank','Bankkonto'],['card','Kreditkort'],['cash','Kontanter'],['invest','Sparande/investering']]},{k:'bal',l:'Startsaldo (kort: skuld som minus)',t:'number',v:0}],o=>{if(!o.name)return;S.acc.push({id:Date.now(),name:o.name,kind:o.kind,bal:+o.bal||0});save();render()})}
+function addDebt(){ask('Ny skuld',[{k:'name',l:'Namn (t.ex. Bolån)'},{k:'amt',l:'Kvarvarande belopp',t:'number'}],o=>{if(!o.name||!(+o.amt>0))return;S.debts.push({id:Date.now(),name:o.name,amt:+o.amt});save();render()})}
+const rmDebt=id=>{S.debts=S.debts.filter(d=>d.id!=id);save();render()};
+const editDebt=id=>{const d=S.debts.find(d=>d.id==id);ask('Uppdatera '+d.name,[{k:'amt',l:'Kvarvarande belopp',t:'number',v:d.amt}],o=>{d.amt=Math.max(0,+o.amt||0);save();render()})};
+
+// ---------- CSV-import ----------
+function parseCSV(text){const first=text.split(/\r?\n/)[0]||'';const del=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?';':',';const rows=[];let r=[],c='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];if(q){if(ch=='"'&&text[i+1]=='"'){c+='"';i++}else if(ch=='"')q=false;else c+=ch}else if(ch=='"')q=true;else if(ch==del){r.push(c);c=''}else if(ch=='\n'){r.push(c);rows.push(r);r=[];c=''}else if(ch!='\r')c+=ch}if(c||r.length){r.push(c);rows.push(r)}return rows.filter(r=>r.some(x=>x.trim()))}
+const num=s=>{s=String(s).replace(/\s|\u00a0|kr|SEK/gi,'').replace('−','-');if(s.includes(',')&&s.includes('.'))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(',','.');return parseFloat(s)};
+function normDate(s){s=String(s).trim();let m=s.match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=s.match(/(\d{2})[.\/](\d{2})[.\/](\d{4})/);if(m)return m[3]+'-'+m[2]+'-'+m[1];return ''}
+function importCSV(){ask('Importera kontoutdrag',[{k:'acc',l:'Till konto',o:accOpts()},{k:'txt',l:'Välj en CSV-fil eller klistra in innehållet (första raden ska vara rubriker)',area:1,p:'Datum;Text;Belopp'}],o=>{const rows=parseCSV(o.txt||'');if(rows.length<2){note('Hittade inga rader. Kontrollera att första raden är rubriker.');return}
+const h=rows[0].map(x=>x.toLowerCase());const iD=h.findIndex(x=>/datum|date|bokf/.test(x)),iT=h.findIndex(x=>/text|beskriv|descr|mottag|referens|transaktion/.test(x)),iA=h.findIndex(x=>/belopp|amount|summa/.test(x));
+if(iD<0||iA<0){note('Kunde inte hitta kolumnerna Datum och Belopp i rubrikraden.');return}
+const isCard=(S.acc.find(a=>a.id==o.acc)||{}).kind=='card';let added=0,dup=0;
+rows.slice(1).forEach(r=>{const date=normDate(r[iD]),a=num(r[iA]);if(!date||isNaN(a)||a==0)return;const note=(r[iT>=0?iT:iD]||'').trim();
+let type=a<0?'expense':'income';let from=+o.acc,to=0;if(isCard&&a>0&&/betalning|inbetalning|tack/i.test(note)){const src=S.acc.find(x=>x.kind=='bank');if(src){type='transfer';from=src.id;to=+o.acc}}
+const amt=Math.abs(a);if(S.tx.some(t=>(t.acc==from||t.to==to&&to)&&t.date==date&&t.amt==amt&&t.note==note&&t.type==type)){dup++;return}
+S.tx.push({id:Date.now()+added+Math.floor(Math.random()*1e6),type,amt,acc:from,to,cat:type=='transfer'?'Övrigt':autoCat(note,type),date,note});added++});
+save();render();note(added+' poster importerade, '+dup+' dubbletter hoppades över.')},'Importera');attachFile()}
+function attachFile(){const ta=document.querySelector('#m textarea');if(!ta)return;const fi=document.createElement('input');fi.type='file';fi.accept='.csv,.txt';fi.setAttribute('aria-label','Välj CSV-fil');fi.onchange=()=>{const f=fi.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{if(String(r.result).includes('\ufffd')){const r2=new FileReader();r2.onload=()=>{ta.value=r2.result};r2.readAsText(f,'windows-1252')}else ta.value=r.result};r.readAsText(f,'utf-8')};ta.parentNode.insertBefore(fi,ta)}
+// ---------- Regler ----------
+function addRule(){ask('Ny regel',[{k:'k',l:'Om texten innehåller'},{k:'c',l:'Sätt kategori',o:catOpts()},{k:'re',l:'Tillämpa även på befintliga poster?',o:[['ja','Ja'],['nej','Nej']]}],o=>{if(!o.k)return;S.rules.unshift({k:o.k,c:o.c});if(o.re=='ja')S.tx.forEach(t=>{if(t.type!='transfer'&&(t.note||'').toLowerCase().includes(o.k.toLowerCase()))t.cat=o.c});save();render()})}
+const rmRule=i=>{S.rules.splice(i,1);save();render()};
+// ---------- Återkommande ----------
+function recurring(){const g={};real(S.tx).filter(t=>t.type=='expense'&&t.note).forEach(t=>{const k=t.note.toLowerCase().replace(/\d+/g,'').trim().slice(0,24);(g[k]=g[k]||[]).push(t)});
+const out=[];Object.values(g).forEach(L=>{const months=[...new Set(L.map(t=>ym(t.date)))];if(months.length<3)return;const amts=L.map(t=>t.amt),avg=amts.reduce((a,b)=>a+b,0)/amts.length;if(Math.max(...amts)-Math.min(...amts)>avg*0.25)return;out.push({name:L[0].note,avg,n:months.length})});return out.sort((a,b)=>b.avg-a.avg)}
+// ---------- Sparkvot och prognos ----------
+function month(k){const T=real(monthTx(k)),inc=sum(T,'income'),exp=sum(T,'expense');return{inc,exp,net:inc-exp,rate:inc>0?(inc-exp)/inc*100:0}}
+function forecast(){const k=monthKey(0),T=real(monthTx(k)),spent=sum(T,'expense'),d=new Date(),day=d.getDate(),days=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return{spent,day,days,proj:day>0?spent/day*days:0}}
+const netWorth=()=>S.acc.reduce((s,a)=>s+bal(a),0)-S.debts.reduce((s,d)=>s+d.amt,0);
+function snapshot(){const k=today().slice(0,7),nw=netWorth(),i=S.snap.findIndex(s=>s.m==k);if(i>=0)S.snap[i].v=nw;else S.snap.push({m:k,v:nw});save()}
+
+// ---------- Vyer ----------
+const rows=L=>L.map(t=>`<div class="card li"><span>${CAT[t.cat]||'📦'} ${esc(t.note||t.cat)}<small>${t.date} · ${esc(an(t.acc))} · ${t.type=='transfer'?'Överföring':esc(t.cat)}</small></span><span><b class="${t.type=='income'?'pos':t.type=='expense'?'neg':''}">${t.type=='income'?'+':t.type=='expense'?'−':''}${money(t.amt)}</b><button class="x" aria-label="Ta bort post" onclick="del(${t.id})">×</button></span></div>`).join('')||'<p class="mut">Inga poster än. Tryck + eller importera ett kontoutdrag under Mer.</p>';
+function home(){const m=month(monthKey(0)),f=forecast(),tips=[];
+const rc=recurring(),rcSum=rc.reduce((s,r)=>s+r.avg,0);
+if(m.inc>0)tips.push(`Du har sparat <b>${Math.round(m.rate)}%</b> av inkomsten hittills i månaden. Ditt mål är ${S.saveGoal}%.`);
+if(rc.length)tips.push(`Du har ${rc.length} återkommande kostnader på ungefär <b>${money(rcSum)}</b> i månaden. Titta under Insikter.`);
+if(f.spent>0)tips.push(`Med nuvarande takt landar månaden på ungefär <b>${money(f.proj)}</b> i utgifter.`);
+return `<div class="two"><div class="card"><small>Intäkter i månaden</small><b class="pos">${money(m.inc)}</b></div><div class="card"><small>Utgifter i månaden</small><b class="neg">${money(m.exp)}</b></div></div>
+<div class="card tip" style="margin-top:8px"><small>Kvar efter utgifter</small><span class="big ${m.net>=0?'pos':'neg'}">${money(m.net)}</span></div>
+${tips.map(t=>`<div class="card tip">${t}</div>`).join('')}
+<h4>Konton <button class="lnk" onclick="addAcc()">+ Lägg till konto</button></h4>${S.acc.map(a=>`<div class="card li"><span>${esc(a.name)}<small>${{bank:'Bankkonto',card:'Kreditkort',cash:'Kontanter',invest:'Sparande'}[a.kind]||''}</small></span><b class="${bal(a)<0?'neg':''}">${money(bal(a))}</b></div>`).join('')}
+<h4>Senaste poster</h4>${rows(S.tx.slice().sort(cmp).slice(0,5))}`}
+const rl=()=>rows(S.tx.filter(t=>(!fa||t.acc==fa)&&(!q||((t.note||'')+t.cat).toLowerCase().includes(q.toLowerCase()))).sort(cmp));
+const rec=()=>`<div class="filters"><input placeholder="Sök poster" value="${esc(q)}" oninput="q=this.value;$('#rl').innerHTML=rl()"><select onchange="fa=this.value;$('#rl').innerHTML=rl()"><option value="">Alla konton</option>${S.acc.map(a=>`<option value="${a.id}"${fa==a.id?' selected':''}>${esc(a.name)}</option>`).join('')}</select></div><div id="rl">${rl()}</div>`;
+function ins(){const cur=month(monthKey(0)),prev=month(monthKey(-1)),f=forecast(),rc=recurring(),rcSum=rc.reduce((s,r)=>s+r.avg,0);
+const catOf=k=>{const o={};real(monthTx(k)).filter(t=>t.type=='expense').forEach(t=>o[t.cat]=(o[t.cat]||0)+t.amt);return o};
+const c0=catOf(monthKey(0)),c1=catOf(monthKey(-1));
+const diffs=Object.keys({...c0,...c1}).map(c=>[c,(c0[c]||0)-(c1[c]||0),c0[c]||0]).sort((a,b)=>b[1]-a[1]);
+const E=Object.entries(c0).sort((a,b)=>b[1]-a[1]),tot=E.reduce((s,e)=>s+e[1],0);let a=0;
+const g=E.map((e,i)=>{const s=a/tot*100;a+=e[1];return `${COL[i%8]} ${s}% ${a/tot*100}%`}).join(',');
+const M=[];for(let i=5;i>=0;i--){const k=monthKey(-i),mm=month(k);M.push([k.slice(5),mm.inc,mm.exp])}const mx=Math.max(1,...M.flatMap(m=>[m[1],m[2]]));
+return `<h4>Sparkvot</h4><div class="card"><span class="big ${cur.rate>=S.saveGoal?'pos':'warn'}">${Math.round(cur.rate)}%</span> <small>av inkomsten sparas den här månaden. Förra månaden: ${Math.round(prev.rate)}%. Mål: ${S.saveGoal}%.</small><div class="bar"><i style="width:${Math.max(0,Math.min(100,cur.rate/S.saveGoal*100))}%"></i></div><button class="lnk" onclick="setSaveGoal()">Ändra mål</button></div>
+<h4>Prognos för månaden</h4><div class="card">Dag ${f.day} av ${f.days}. Utgifter hittills <b>${money(f.spent)}</b>. Prognos för hela månaden <b>${money(f.proj)}</b>${cur.inc>0?`, mot en inkomst på ${money(cur.inc)}`:''}.</div>
+<h4>Vad har ökat mest sedan förra månaden?</h4>${diffs.filter(d=>d[1]>0).slice(0,4).map(d=>`<div class="card li"><span>${CAT[d[0]]||''} ${d[0]}</span><b class="neg">+${money(d[1])}</b></div>`).join('')||'<p class="mut">Ingen ökning att visa än. Lägg in eller importera två månaders poster.</p>'}
+<h4>Återkommande kostnader</h4>${rc.length?`<div class="card tip">Totalt cirka <b>${money(rcSum)}</b> per månad, <b>${money(rcSum*12)}</b> per år.</div>`+rc.map(r=>`<div class="card li"><span>${esc(r.name)}<small>${r.n} månader i rad</small></span><b>${money(r.avg)}</b></div>`).join(''):'<p class="mut">Hittas automatiskt när samma kostnad dyker upp i minst tre månader.</p>'}
+<h4>Utgifter per kategori</h4><div class="card">${tot?`<div class="donut" style="background:conic-gradient(${g})"><div></div></div>`+E.map((e,i)=>`<div class="li"><span><span class="dot" style="background:${COL[i%8]}"></span>${e[0]}</span><b>${money(e[1])} · ${Math.round(e[1]/tot*100)}%</b></div>`).join(''):'<p class="mut">Inga utgifter denna månad.</p>'}</div>
+<h4>Intäkter mot utgifter, 6 månader</h4><div class="card"><div class="bars">${M.map(m=>`<div><span><i style="height:${m[1]/mx*100}%;background:var(--pos)"></i><i style="height:${m[2]/mx*100}%;background:var(--neg)"></i></span>${m[0]}</div>`).join('')}</div><small class="mut"><span class="pos">Grön</span> intäkter, <span class="neg">orange</span> utgifter</small></div>`}
+const setSaveGoal=()=>ask('Sparmål',[{k:'v',l:'Andel av inkomsten att spara (%)',t:'number',v:S.saveGoal}],o=>{if(+o.v>=0&&+o.v<=100)S.saveGoal=+o.v;save();render()});
+function bud(){const T=real(monthTx(monthKey(0))).filter(t=>t.type=='expense');
+return `<h4>Månadsbudget</h4>`+Object.keys(CAT).filter(c=>!['Lön'].includes(c)).map(c=>{const sp=T.filter(t=>t.cat==c).reduce((s,t)=>s+t.amt,0),l=S.bud[c];
+return `<div class="card" onclick="setBud('${c}')" style="cursor:pointer"><div class="li"><span>${CAT[c]} ${c}<small>${l?(sp>l?'Över med '+money(sp-l):money(l-sp)+' kvar'):'Tryck för att sätta gräns'}</small></span><b>${money(sp)}${l?' / '+money(l):''}</b></div>${l?`<div class="bar"><i class="${sp>l?'over':''}" style="width:${Math.min(100,sp/l*100)}%"></i></div>`:''}</div>`}).join('')}
+const setBud=c=>ask('Månadsgräns: '+c,[{k:'v',l:'Belopp (0 tar bort gränsen)',t:'number',v:S.bud[c]||''}],o=>{+o.v>0?S.bud[c]=+o.v:delete S.bud[c];save();render()});
+
+function more(){snapshot();
+const cards=S.acc.filter(a=>a.kind=='card'),cm=cards.length?real(monthTx(monthKey(0))).filter(t=>cards.some(c=>c.id==t.acc)&&t.type=='expense'):[],cardDebt=cards.reduce((s,a)=>s+Math.min(0,bal(a)),0);
+const assets=S.acc.reduce((s,a)=>s+Math.max(0,bal(a)),0),liab=S.debts.reduce((s,d)=>s+d.amt,0)+(-cardDebt);
+const nw=netWorth(),first=S.snap.length>1?S.snap[S.snap.length-2].v:null;
+return `<h4>Nettoförmögenhet</h4><div class="card"><span class="big ${nw>=0?'pos':'neg'}">${money(nw)}</span><small>Tillgångar ${money(assets)} minus skulder ${money(liab)}${first!==null?'. Förändring sedan förra månaden: '+money(nw-first):''}</small></div>
+<h4>Skulder <button class="lnk" onclick="addDebt()">+ Lägg till skuld</button></h4>${S.debts.map(d=>`<div class="card li"><span>${esc(d.name)}</span><span><b class="neg">${money(d.amt)}</b> <button class="sm ghost" onclick="editDebt(${d.id})">Uppdatera</button><button class="x" aria-label="Ta bort skuld" onclick="rmDebt(${d.id})">×</button></span></div>`).join('')||'<p class="mut">Lägg till bolån och andra lån för en rättvis nettoförmögenhet.</p>'}
+${cards.length?`<h4>Kreditkort</h4><div class="card">Kortköp denna månad <b>${money(cm.reduce((s,t)=>s+t.amt,0))}</b>. Kortfakturor som betalas från lönekontot ska registreras som överföring, inte utgift, så att inget räknas dubbelt. Vid import görs det automatiskt för rader som heter betalning eller inbetalning.</div>`:''}
+<h4>Importera och regler</h4><div class="card li"><span>Importera kontoutdrag (CSV)<small>Ladda ner från banken eller Amex och klistra in</small></span><button class="sm" onclick="importCSV()">Importera</button></div>
+<h4>Kategoriregler <button class="lnk" onclick="addRule()">+ Ny regel</button></h4>${S.rules.slice(0,12).map((r,i)=>`<div class="card li"><span>"${esc(r.k)}" blir ${r.c}</span><button class="x" aria-label="Ta bort regel" onclick="rmRule(${i})">×</button></div>`).join('')}${S.rules.length>12?`<p class="mut">Plus ${S.rules.length-12} regler till.</p>`:''}
+<h4>Sparmål <button class="lnk" onclick="addGoal()">+ Nytt mål</button></h4>${S.goals.map(g=>`<div class="card"><div class="li"><span>${esc(g.name)}<small>${money(g.saved)} av ${money(g.target)}</small></span><span><button class="sm" onclick="fund(${g.id})">Lägg till</button><button class="x" aria-label="Ta bort mål" onclick="rmGoal(${g.id})">×</button></span></div><div class="bar"><i style="width:${Math.min(100,g.saved/g.target*100)}%"></i></div></div>`).join('')||'<p class="mut">Skapa ett mål, till exempel buffert eller resa.</p>'}
+<h4>Planerade betalningar <button class="lnk" onclick="addPlan()">+ Lägg till</button></h4>${S.plan.map(p=>`<div class="card li"><span>${esc(p.name)}<small>Förfaller ${p.next} · ${money(p.amt)}</small></span><span><button class="sm" onclick="payPlan(${p.id})">${p.type=='income'?'Mottagen':'Betald'}</button><button class="x" aria-label="Ta bort" onclick="rmPlan(${p.id})">×</button></span></div>`).join('')||'<p class="mut">Lägg till hyra, räkningar eller lön.</p>'}
+<h4>Backup och flytt mellan enheter</h4><div class="card"><small>All data ligger bara på den här enheten. Exportera backuptexten och klistra in den på mobilen för att flytta över allt.</small><div class="row"><button onclick="exportData()">Exportera</button><button class="ghost" onclick="importData()">Importera</button></div></div>
+<h4>Inställningar</h4><div class="card li"><span>Valuta: ${S.cur}</span><button class="sm" onclick="setCur()">Ändra</button></div><div class="card li"><span>Radera all data</span><button class="sm ghost" onclick="wipe()">Radera</button></div>`}
+const addGoal=()=>ask('Nytt mål',[{k:'name',l:'Namn'},{k:'target',l:'Målbelopp',t:'number'}],o=>{if(!o.name||!(+o.target>0))return;S.goals.push({id:Date.now(),name:o.name,target:+o.target,saved:0});save();render()});
+const fund=id=>ask('Lägg till pengar',[{k:'v',l:'Belopp (minus för uttag)',t:'number'}],o=>{const g=S.goals.find(g=>g.id==id);g.saved=Math.max(0,g.saved+(+o.v||0));save();render()});
+const rmGoal=id=>{S.goals=S.goals.filter(g=>g.id!=id);save();render()};
+function addPlan(){ask('Ny planerad betalning',[{k:'name',l:'Namn'},{k:'type',l:'Typ',o:[['expense','Utgift'],['income','Intäkt']]},{k:'amt',l:'Belopp',t:'number'},{k:'acc',l:'Konto',o:accOpts()},{k:'cat',l:'Kategori',o:catOpts()},{k:'next',l:'Nästa datum',t:'date',v:today()}],o=>{if(!o.name||!(+o.amt>0))return;S.plan.push({id:Date.now(),name:o.name,type:o.type,amt:+o.amt,acc:+o.acc,cat:o.cat,next:o.next||today()});save();render()})}
+function payPlan(id){const p=S.plan.find(p=>p.id==id);S.tx.push({id:Date.now(),type:p.type,amt:p.amt,acc:p.acc,cat:p.cat,date:p.next,note:p.name});const[y,m,d]=p.next.split('-').map(Number);p.next=new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);save();render()}
+const rmPlan=id=>{S.plan=S.plan.filter(p=>p.id!=id);save();render()};
+const setCur=()=>ask('Valuta',[{k:'c',l:'Valuta',v:S.cur,o:['SEK','EUR','USD','GBP','NOK','DKK'].map(c=>[c,c])}],o=>{S.cur=o.c;save();render()});
+const wipe=()=>ask('Radera all data?',[{k:'t',l:'Skriv RADERA för att bekräfta'}],o=>{if(o.t=='RADERA'){try{localStorage.removeItem('ml1')}catch(e){}location.reload()}});
+function exportData(){const m=$('#m');m.innerHTML=`<div class="sheet" role="dialog" aria-label="Backup"><h3>Backup</h3><label>Kopiera texten nedan och klistra in den under Importera på den andra enheten.<textarea id="bk" readonly style="min-height:160px"></textarea></label><div class="row"><button class="ghost" onclick="closeM()">Stäng</button><button id="cp">Kopiera</button></div></div>`;m.hidden=false;const t=$('#bk');t.value=JSON.stringify(S);t.focus();t.select();$('#cp').onclick=()=>{t.select();try{navigator.clipboard.writeText(t.value).then(()=>{$('#cp').textContent='Kopierat'},()=>{document.execCommand('copy')})}catch(e){try{document.execCommand('copy')}catch(_){}}}}
+function importData(){ask('Importera backup',[{k:'txt',l:'Klistra in backuptexten. Detta ersätter all data på den här enheten.',area:1}],o=>{try{const d=JSON.parse(o.txt);if(!d.acc||!d.tx)throw 0;S=d;save();render();note('Backup importerad.')}catch(e){note('Filen kunde inte läsas som en backup.')}},'Ersätt data')}
+function render(){$('#v').innerHTML={home,rec,ins,bud,more}[tab]();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));$('#tot').textContent=money(netWorth())}
+render();
+</script><script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body></html>
